@@ -657,8 +657,8 @@ def build_hero(mode: str) -> str:
 
     metrics_block = "\n".join(metric_lines)
 
-    # Top-right domain pill inside x=589..845 (right edge at 830.5, width 146)
-    pill_x, pill_w = 684.5, 146
+    # Top-right domain pill inside x=589..845 (right edge at 830.5, width 114 for me.blessc.com)
+    pill_x, pill_w = 716.5, 114
 
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="846" height="294" viewBox="0 0 846 294" role="img" aria-label="Furina-he (NeverGiveUp) — Indie Developer | AI Agent Guardrails, Desktop Companions &amp; 3D Simulation">
   <title>Furina-he (NeverGiveUp) — Indie Developer</title>
@@ -702,7 +702,7 @@ def build_hero(mode: str) -> str:
 
   <rect x="{pill_x}" y="8.5" width="{pill_w}" height="20" fill="{t["bg"] if mode == "dark" else "#FFFFFF"}" stroke="{t["border"]}" stroke-width="1"/>
   <rect x="{int(pill_x + 8.5)}" y="15" width="7" height="7" fill="#00A3CC" shape-rendering="crispEdges"/>
-  <text x="{int(pill_x + 21.5)}" y="22" font-family='{FONT_MONO}' font-size="10.5" font-weight="600" fill="{t["text"]}">cloudlink.blessc.com</text>
+  <text x="{int(pill_x + 21.5)}" y="22" font-family='{FONT_MONO}' font-size="10.5" font-weight="600" fill="{t["text"]}">me.blessc.com</text>
 
   <!-- Left Poster Lockup -->
   <text x="24" y="62" font-family='{FONT_SANS}' font-size="14" font-weight="600" fill="{t["text"]}">AI Agent Guardrails · Desktop Companions · Interactive Systems</text>
@@ -833,8 +833,14 @@ def main() -> None:
     for mode in ("light", "dark"):
         files[f"hero-{mode}.svg"] = build_hero(mode)
 
-        files[f"btn-cloudlink-{mode}.svg"] = build_button_primary(
-            mode, "cloudlink.blessc.com", 180, "site cloudlink.blessc.com"
+        files[f"btn-portfolio-{mode}.svg"] = build_button_primary(
+            mode, "me.blessc.com", 142, "portfolio me.blessc.com"
+        )
+        files[f"btn-cloudlink-{mode}.svg"] = build_button_secondary(
+            mode, "ops", "cloudlink.blessc.com", 204, "ops cloudlink.blessc.com"
+        )
+        files[f"btn-gitskins-{mode}.svg"] = build_button_secondary(
+            mode, "skins", "gitskins.blessc.com", 208, "skins gitskins.blessc.com"
         )
         files[f"btn-openpet-{mode}.svg"] = build_button_secondary(
             mode, "pet", "openpet.myfurina.top", 198, "pet openpet.myfurina.top"

@@ -38,9 +38,9 @@
   <text x="158" y="22.5" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace' font-size="11" fill="#7C8091">(NeverGiveUp · indie developer)</text>
   <text x="572" y="22.5" text-anchor="end" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace' font-size="10.5" font-weight="600" fill="#B4B6C2">(local-first · AI tooling)</text>
 
-  <rect x="684.5" y="8.5" width="146" height="20" fill="#101115" stroke="#2E313D" stroke-width="1"/>
-  <rect x="693" y="15" width="7" height="7" fill="#00A3CC" shape-rendering="crispEdges"/>
-  <text x="706" y="22" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace' font-size="10.5" font-weight="600" fill="#F4F4F6">cloudlink.blessc.com</text>
+  <rect x="716.5" y="8.5" width="114" height="20" fill="#101115" stroke="#2E313D" stroke-width="1"/>
+  <rect x="725" y="15" width="7" height="7" fill="#00A3CC" shape-rendering="crispEdges"/>
+  <text x="738" y="22" font-family='"JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace' font-size="10.5" font-weight="600" fill="#F4F4F6">me.blessc.com</text>
 
   <!-- Left Poster Lockup -->
   <text x="24" y="62" font-family='"Inter Tight", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Noto Sans CJK SC", "Helvetica Neue", Arial, sans-serif' font-size="14" font-weight="600" fill="#F4F4F6">AI Agent Guardrails · Desktop Companions · Interactive Systems</text>
