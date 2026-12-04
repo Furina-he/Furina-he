@@ -31,11 +31,12 @@ Inspired by [evepupil/evepupil](https://github.com/evepupil/evepupil)'s Swiss-Ba
 
 ## Key Components
 
-- **Split Poster Hero (`assets/hero-*.svg`)**: Left field carries the 9-row pixel display wordmark `FURINA-HE`, role & language stack, and `$` command bar with a calm 1.4s blinking block cursor; right field sets a framed `28x28` graphic pixel portrait of `Furina-he`'s chibi avatar (with a gentle 5.2s eye blink and `prefers-reduced-motion` guard) over a Hydro Blue `+` pixel weave; bottom strip renders 4 pixel metric counters (`04`, `13`, `20+`, `MCP`).
-- **Sharp-Cornered Action Buttons (`assets/btn-*.svg`)**: `0px` radius primary and bordered links for `cloudlink.blessc.com`, `openpet.myfurina.top`, `CloudLink v0.6.0`, and `@Furina-he`.
-- **Flush 2x2 Bauhaus Pixel Project Cards (`assets/card-*.svg`)**: Four clickable `49%`-width SVG poster cards (`CloudLink`, `OpenPet`, `GitSkins`, `Virtual`), each topped with a distinct orthogonal pixel weave band and a bespoke `16x16` pixel emblem.
-- **Daily Contribution Rhythm (`.github/workflows/snake.yml`)**: Auto-generated Light/Dark contribution snake framed under a matching `(activity)` section header.
+- **Split Poster Hero (`assets/hero-*.svg`)**: Left field carries the 9-row pixel display wordmark `FURINA-HE`, role & language stack, and `$` command bar with a calm 1.4s blinking block cursor; right field sets a framed `28x28` graphic pixel portrait of `Furina-he`'s chibi avatar (with a gentle 5.2s eye blink and `prefers-reduced-motion` guard) over a Hydro Blue `+` pixel weave; bottom strip renders 4 pixel metric counters (with `Public Repos` and total account stars auto-synced).
+- **Sharp-Cornered Action Buttons (`assets/btn-*.svg`)**: `0px` radius primary and bordered links for `me.blessc.com`, `cloudlink.blessc.com`, `gitskins.blessc.com`, and `openpet.myfurina.top`.
+- **Flush 2x2 Bauhaus Pixel Project Cards (`assets/card-*.svg`)**: Four clickable `49%`-width SVG poster cards (`CloudLink`, `OpenPet`, `GitSkins`, `Virtual`), each topped with a distinct orthogonal pixel weave band, a bespoke `16x16` pixel emblem, and live-synced star counts.
+- **Automated Workflows (`.github/workflows/`)**: `sync-stats.yml` refreshes live GitHub stars, public repo count, and latest `CloudLink` release every 6 hours (committing only on actual diff); `snake.yml` updates the Light/Dark contribution snake daily.
 
 ## Regenerating Assets
 
-Run `python scripts/generate_assets.py` after updating metrics, release tags, or project copy to deterministically rebuild and XML-validate all Light/Dark SVGs.
+- Offline deterministic rebuild: `python scripts/generate_assets.py`
+- Live GitHub API sync: `python scripts/generate_assets.py --live` (automatically uses `GITHUB_TOKEN` / `GH_TOKEN` when present)

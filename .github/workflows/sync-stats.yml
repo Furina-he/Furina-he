@@ -1,0 +1,46 @@
+name: Sync Profile Stats
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-profile-stats
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live GitHub stats and regenerate SVGs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/generate_assets.py --live --summary-out /tmp/stats-summary.txt
+          echo "SUMMARY=$(cat /tmp/stats-summary.txt)" >> "$GITHUB_ENV"
+
+      - name: Commit and push updated SVGs if changed
+        run: |
+          if [ -z "$(git status --porcelain assets/)" ]; then
+            echo "No stat changes detected; skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/
+          git commit -m "chore(stats): sync profile SVGs (${SUMMARY})"
+          git pull --rebase origin main
+          git push origin main

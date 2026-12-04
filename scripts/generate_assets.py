@@ -8,11 +8,20 @@ and 16x16 project emblems completely deterministic.
 
 from __future__ import annotations
 
+import argparse
+from dataclasses import dataclass
+import json
+import os
 from pathlib import Path
+import time
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
+GITHUB_OWNER = "Furina-he"
+FLAGSHIP_REPOS = ("cloudlink", "OpenPet", "gitskins", "virtual")
 
 FONT_SANS = (
     '"Inter Tight", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", '
@@ -179,6 +188,83 @@ GLYPHS_9: dict[str, list[str]] = {
         "#######",
         "....##.",
         "....##.",
+    ],
+    "5": [
+        "#######",
+        "#######",
+        "##.....",
+        "######.",
+        "#######",
+        ".....##",
+        "##...##",
+        "#######",
+        ".#####.",
+    ],
+    "6": [
+        ".#####.",
+        "#######",
+        "##.....",
+        "######.",
+        "#######",
+        "##...##",
+        "##...##",
+        "#######",
+        ".#####.",
+    ],
+    "7": [
+        "#######",
+        "#######",
+        ".....##",
+        "....##.",
+        "...##..",
+        "..##...",
+        "..##...",
+        "..##...",
+        "..##...",
+    ],
+    "8": [
+        ".#####.",
+        "#######",
+        "##...##",
+        ".#####.",
+        ".#####.",
+        "##...##",
+        "##...##",
+        "#######",
+        ".#####.",
+    ],
+    "9": [
+        ".#####.",
+        "#######",
+        "##...##",
+        "#######",
+        ".######",
+        ".....##",
+        "##...##",
+        "#######",
+        ".#####.",
+    ],
+    "K": [
+        "##...##",
+        "##..##.",
+        "##.##..",
+        "####...",
+        "####...",
+        "##.##..",
+        "##..##.",
+        "##...##",
+        "##...##",
+    ],
+    ".": [
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "...",
+        "##.",
+        "##.",
     ],
     "+": [
         "......",
@@ -609,9 +695,143 @@ THEMES = {
 
 
 # ---------------------------------------------------------------------------
+# Live GitHub Stats Sync (stdlib-only; offline fallback for local preview)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class ProfileStats:
+    public_repos: int
+    total_stars: int
+    repo_stars: dict[str, int]
+    cloudlink_release: str
+
+    @classmethod
+    def default(cls) -> ProfileStats:
+        return cls(
+            public_repos=18,
+            total_stars=26,
+            repo_stars={
+                "cloudlink": 12,
+                "openpet": 2,
+                "gitskins": 12,
+                "virtual": 0,
+            },
+            cloudlink_release="v0.6.0",
+        )
+
+    def stars_for(self, repo: str) -> int:
+        return self.repo_stars.get(repo.lower(), 0)
+
+
+def xml_escape(text: str) -> str:
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+def format_stars(count: int) -> str:
+    if count >= 1000:
+        compact = f"{count / 1000:.1f}k".replace(".0k", "k")
+        return f"{compact} ★"
+    return f"{count} ★"
+
+
+def format_repo_metric(count: int) -> str:
+    if count >= 1000:
+        return f"{count / 1000:.1f}K".replace(".0K", "K")
+    return f"{count:02d}"
+
+
+def build_spec(parts: list[str], stars: int, license_name: str | None = None) -> str:
+    items = [xml_escape(p) for p in parts]
+    if stars > 0:
+        items.append(format_stars(stars))
+    if license_name:
+        items.append(xml_escape(license_name))
+    return " · ".join(items)
+
+
+def _github_get_json(url: str, token: str | None) -> object:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "Furina-he-profile-sync",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    last_err: Exception | None = None
+    for attempt in range(3):
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            if err.code == 404 or err.code < 500:
+                raise
+            last_err = err
+        except (urllib.error.URLError, TimeoutError) as err:
+            last_err = err
+        if attempt < 2:
+            time.sleep(1.5 * (attempt + 1))
+    assert last_err is not None
+    raise last_err
+
+
+def fetch_live_stats(owner: str, token: str | None) -> ProfileStats:
+    user = _github_get_json(f"https://api.github.com/users/{owner}", token)
+    if not isinstance(user, dict) or "public_repos" not in user:
+        raise RuntimeError(f"Unexpected /users/{owner} payload")
+    public_repos = int(user["public_repos"])
+
+    repos: list[dict] = []
+    page = 1
+    while True:
+        batch = _github_get_json(
+            f"https://api.github.com/users/{owner}/repos?per_page=100&type=owner&page={page}",
+            token,
+        )
+        if not isinstance(batch, list):
+            raise RuntimeError(f"Unexpected /users/{owner}/repos payload on page {page}")
+        repos.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
+
+    total_stars = sum(
+        int(r.get("stargazers_count", 0)) for r in repos if not r.get("fork", False)
+    )
+    stars_by_name = {
+        str(r.get("name", "")).lower(): int(r.get("stargazers_count", 0))
+        for r in repos
+    }
+    repo_stars = {repo.lower(): stars_by_name.get(repo.lower(), 0) for repo in FLAGSHIP_REPOS}
+
+    cloudlink_release = ProfileStats.default().cloudlink_release
+    try:
+        rel = _github_get_json(
+            f"https://api.github.com/repos/{owner}/cloudlink/releases/latest", token
+        )
+        if isinstance(rel, dict) and rel.get("tag_name"):
+            cloudlink_release = str(rel["tag_name"]).strip()
+    except urllib.error.HTTPError as err:
+        if err.code != 404:
+            raise
+
+    return ProfileStats(
+        public_repos=public_repos,
+        total_stars=total_stars,
+        repo_stars=repo_stars,
+        cloudlink_release=cloudlink_release,
+    )
+
+
+# ---------------------------------------------------------------------------
 # SVG Builders
 # ---------------------------------------------------------------------------
-def build_hero(mode: str) -> str:
+def build_hero(mode: str, stats: ProfileStats) -> str:
     t = THEMES[mode]
     mini_mark, _ = pixel_text_path("FURINA-HE", 20.0, 11.0, 1.7, 1.6, gap_cols=2.0)
     big_mark, _ = pixel_text_path("FURINA-HE", 24.0, 106.0, 7.15, 6.8, gap_cols=2.0)
@@ -624,10 +844,17 @@ def build_hero(mode: str) -> str:
     portrait_open = grid_to_paths(FURINA_OPEN, FURINA_PALETTE, 662, 68, 4)
     portrait_closed = grid_to_paths(FURINA_CLOSED, FURINA_PALETTE, 662, 68, 4)
 
+    repo_val = format_repo_metric(stats.public_repos)
+    repo_sub = (
+        f"{format_stars(stats.total_stars)} · Open Source"
+        if stats.total_stars > 0
+        else "Rust · TypeScript · Python"
+    )
+
     # Bottom 4-column metric bar (4 equal columns across 846px)
     metrics = [
         ("#00A3CC", "04", "Flagship Systems", "Ops · AI Pet · Skins · 3D"),
-        ("#2370E8", "13", "Public Repos", "Rust · TypeScript · Python"),
+        ("#2370E8", repo_val, "Public Repos", repo_sub),
         ("#2BA676", "20+", "Synced Agents", "CloudLink Skill &amp; Guard"),
         ("#F5B700", "MCP", "Local-First", "Tauri · Electron · OSS"),
     ]
@@ -643,7 +870,8 @@ def build_hero(mode: str) -> str:
         metric_lines.append(
             f'  <rect x="{pad_x}" y="242" width="6" height="6" fill="{dot_color}" shape-rendering="crispEdges"/>'
         )
-        m_path, m_w = pixel_text_path(val, float(pad_x), 254.0, 2.35, 2.6, gap_cols=1.2)
+        cw = 2.0 if len(val) >= 4 else 2.35
+        m_path, m_w = pixel_text_path(val, float(pad_x), 254.0, cw, 2.6, gap_cols=1.2)
         metric_lines.append(
             f'  <path fill="{t["text"]}" shape-rendering="crispEdges" d="{m_path}"/>'
         )
@@ -826,12 +1054,66 @@ def build_card(
 """
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate Furina-he Swiss-Bauhaus Pixel Poster GitHub profile SVGs."
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Fetch live repo count, stars, and latest CloudLink release from GitHub API.",
+    )
+    parser.add_argument(
+        "--owner",
+        default=GITHUB_OWNER,
+        help=f"GitHub username to query with --live (default: {GITHUB_OWNER}).",
+    )
+    parser.add_argument(
+        "--summary-out",
+        type=Path,
+        default=None,
+        help="Optional path to write a single-line stat summary for CI commit messages.",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
+    args = parse_args()
+    if args.live:
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+        stats = fetch_live_stats(args.owner, token)
+    else:
+        stats = ProfileStats.default()
+
     ASSETS.mkdir(parents=True, exist_ok=True)
     files: dict[str, str] = {}
 
+    release_tag = xml_escape(stats.cloudlink_release)
+    release_label = f"CloudLink {release_tag}"
+    release_width = max(190, 190 + max(0, len(stats.cloudlink_release) - 6) * 7)
+
+    cloudlink_spec = build_spec(
+        ["Rust", "Tauri v2", "React 19", stats.cloudlink_release],
+        stats.stars_for("cloudlink"),
+        "MIT",
+    )
+    openpet_spec = build_spec(
+        ["TypeScript", "Electron", "Vue 3", "MCP"],
+        stats.stars_for("OpenPet"),
+        "MIT",
+    )
+    gitskins_spec = build_spec(
+        ["TypeScript", "React", "Python", "88 SVGs"],
+        stats.stars_for("gitskins"),
+        "MIT",
+    )
+    virtual_spec = build_spec(
+        ["TypeScript", "Electron", "Three.js", "ngspice"],
+        stats.stars_for("virtual"),
+    )
+
     for mode in ("light", "dark"):
-        files[f"hero-{mode}.svg"] = build_hero(mode)
+        files[f"hero-{mode}.svg"] = build_hero(mode, stats)
 
         files[f"btn-portfolio-{mode}.svg"] = build_button_primary(
             mode, "me.blessc.com", 142, "portfolio me.blessc.com"
@@ -846,7 +1128,11 @@ def main() -> None:
             mode, "pet", "openpet.myfurina.top", 198, "pet openpet.myfurina.top"
         )
         files[f"btn-release-{mode}.svg"] = build_button_secondary(
-            mode, "release", "CloudLink v0.6.0", 190, "release CloudLink v0.6.0"
+            mode,
+            "release",
+            release_label,
+            release_width,
+            f"release {release_label}",
         )
         files[f"btn-github-{mode}.svg"] = build_button_secondary(
             mode, "github", "@Furina-he", 158, "github @Furina-he"
@@ -877,7 +1163,7 @@ def main() -> None:
             link_label="cloudlink.blessc.com",
             line1="Local infrastructure switchboard &amp; command guardrail for",
             line2="AI agents — unified SSH/cloud Skill + desktop approvals.",
-            spec="Rust · Tauri v2 · React 19 · v0.6.0 · 10 ★ · MIT",
+            spec=cloudlink_spec,
             weave_kind="cross",
             weave_light=("#2370E8", "#5393F5"),
             weave_dark=("#1D4ED8", "#3B82F6"),
@@ -894,7 +1180,7 @@ def main() -> None:
             link_label="openpet.myfurina.top",
             line1="Resident desktop AI character partner with live emotions,",
             line2="Obsidian-ready memory wiki, MCP tools &amp; plugin packs.",
-            spec="TypeScript · Electron · Vue 3 · MCP · 2 ★ · MIT",
+            spec=openpet_spec,
             weave_kind="plus",
             weave_light=("#F3ACF0", "#D97AD5"),
             weave_dark=("#D88AD4", "#A855A3"),
@@ -911,7 +1197,7 @@ def main() -> None:
             link_label="gitskins.blessc.com",
             line1="Curated Light &amp; Dark GitHub profile SVG themes for AI",
             line2="coding agents — copy one zero-config prompt to re-skin.",
-            spec="TypeScript · React · Python · 88 SVGs · MIT",
+            spec=gitskins_spec,
             weave_kind="tartan",
             weave_light=("#2BA676", "#2370E8"),
             weave_dark=("#1E825C", "#1D4ED8"),
@@ -928,7 +1214,7 @@ def main() -> None:
             link_label="Furina-he/virtual",
             line1="Offline 3D electrical &amp; electronics virtual lab built with",
             line2="Electron, Three.js and real ngspice circuit simulation.",
-            spec="TypeScript · Electron · Three.js · ngspice",
+            spec=virtual_spec,
             weave_kind="basket",
             weave_light=("#F5B700", "#DE7E12"),
             weave_dark=("#D99B00", "#B45309"),
@@ -943,7 +1229,18 @@ def main() -> None:
         ET.fromstring(content)
         (ASSETS / fname).write_text(content, encoding="utf-8", newline="\n")
 
-    print(f"Generated and XML-validated {len(files)} SVGs in {ASSETS}")
+    summary = (
+        f"{stats.public_repos} repos, {stats.total_stars} stars "
+        f"(CloudLink {stats.stars_for('cloudlink')}, "
+        f"OpenPet {stats.stars_for('OpenPet')}, "
+        f"GitSkins {stats.stars_for('gitskins')}, "
+        f"Virtual {stats.stars_for('virtual')}, "
+        f"release {stats.cloudlink_release})"
+    )
+    if args.summary_out:
+        args.summary_out.write_text(summary + "\n", encoding="utf-8", newline="\n")
+
+    print(f"Generated and XML-validated {len(files)} SVGs in {ASSETS} [{summary}]")
 
 
 if __name__ == "__main__":
